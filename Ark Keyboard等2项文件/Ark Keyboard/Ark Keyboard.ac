@@ -1,0 +1,923 @@
+// ======================================================================
+// Ark Keyboard · 打字练习与测速（Aft Code 0.1.008 · 全栈 AC · 26.12.0.1）
+// ----------------------------------------------------------------------
+// 课程词库、逐键判定、WPM / 准确率 / 连击、错误热力图、成绩与关卡进度、
+// 教程、页面与设置全部写在这一个 .ac 文件里。Go 宿主只提供通用原语，
+// 没有任何业务代码落在 Go / JS。
+//
+// 内容参考打字鸭的课程体系：标准指法 → 分级英文词库 → 英文文章 →
+// 拼音中文 → 编程代码 → 数字小键盘 → 实战挑战，并配 12 课时指法教程、
+// 26 关课程地图、错字本与每日挑战。
+//
+// 宿主：0.1.008/bin/arkkeyboard.exe（Go + WebView2 · Apple Shell）
+// 运行：arkkeyboard.exe "Ark Keyboard.ac"   检查：aftc.exe check "Ark Keyboard.ac"
+// ======================================================================
+
+// ----------------------------------------------------------------------
+// 课程表（平行列表，不用对象字面量；顺序即关卡顺序）
+// ----------------------------------------------------------------------
+LessonNames: ["基准键 f j", "基准键 d k", "基准键 s l", "基准键 a ;", "基准键 g h", "基准键综合", "上排键", "下排键", "全字母", "数字与符号", "KET 核心词", "初中词汇", "高中词汇", "四级词汇", "六级词汇", "英文文章", "拼音音节", "诗词拼音", "Python 片段", "JavaScript 片段", "SQL 语句", "代码符号", "数字小键盘", "错字本", "每日挑战", "自定义文本"]
+LessonChars: ["fjjf", "dkkd", "slls", "a;;a", "ghhg", "asdfjkl;", "qwertyuiop", "zxcvbnm,./", "abcdefghijklmnopqrstuvwxyz", "0123456789;,.'/[]-=", "", "", "", "", "", "", "", "", "", "", "", "{}()[];=+-*/<>_", "0123456789", "", "", ""]
+LessonGroups: ["标准指法", "标准指法", "标准指法", "标准指法", "标准指法", "标准指法", "标准指法", "标准指法", "标准指法", "数字与符号", "英文单词", "英文单词", "英文单词", "英文单词", "英文单词", "英文文章", "拼音中文", "拼音中文", "编程代码", "编程代码", "编程代码", "编程代码", "数字与符号", "实战挑战", "实战挑战", "实战挑战"]
+LessonLevels: ["第 1 关 · 入门", "第 2 关 · 入门", "第 3 关 · 入门", "第 4 关 · 入门", "第 5 关 · 入门", "第 6 关 · 入门", "第 7 关 · 入门", "第 8 关 · 入门", "第 9 关 · 进阶", "第 10 关 · 进阶", "第 11 关 · 词汇", "第 12 关 · 词汇", "第 13 关 · 词汇", "第 14 关 · 词汇", "第 15 关 · 词汇", "第 16 关 · 文章", "第 17 关 · 拼音", "第 18 关 · 拼音", "第 19 关 · 代码", "第 20 关 · 代码", "第 21 关 · 代码", "第 22 关 · 代码", "第 23 关 · 数字", "第 24 关 · 实战", "第 25 关 · 实战", "第 26 关 · 自定义"]
+LessonDesc: [
+    "基准键第一步：双手食指分别落在 f 与 j 的凸起上，其余手指自然搭在 a s d 与 k l ;。只打 f 与 j，先找到双手的锚点。",
+    "加入 d 与 k（左右手中指）。打完立刻回到基准键，不要抬高手腕。",
+    "加入 s 与 l（左右手无名指）。无名指最不灵活，慢一点换准确率。",
+    "加入 a 与 ;（左右手小指）。小指容易够不到，注意手腕不要向外翻。",
+    "加入 g 与 h（左右手食指横向伸展）。食指要负责两列，这是盲打的第一个难点。",
+    "八个基准键综合练习：asdf jkl;。目标是不看键盘也能连续打完 96 字符。",
+    "上排 qwertyuiop：手指从基准键向上伸展一格，打完立即回位。",
+    "下排 zxcvbnm,./：向下伸展一格，小指负责 / 与逗号。",
+    "26 个字母随机混排，检验手指分区记忆。目标 40 WPM 以上。",
+    "数字 0-9 与常见标点。数字行跨度大，建议放慢速度换准确率。",
+    "KET 核心词汇 30 个：打字同时背单词，练习页会提示当前词的中文词义。",
+    "初中课标词汇 30 个：以日常名词与动词为主，注意词间空格同样计入击键。",
+    "高中课标词汇 30 个：抽象名词变多，长词注意节奏而不是一味求快。",
+    "大学英语四级词汇 30 个：学术高频词，适合稳定 50 WPM 后挑战。",
+    "大学英语六级词汇 30 个：拼写更长，练习前先看一眼词义。",
+    "英文短文 5 篇：真实的句子、标点与大小写，最接近日常打字场景。",
+    "汉语拼音音节 30 个：兼顾 zh / ch / sh 与韵母组合，中文输入前的热身。",
+    "诗词拼音 4 段：把《静夜思》《春晓》等转成拼音字母串练节奏。",
+    "Python 代码片段：变量、缩进（以空格代替）、循环与函数定义。",
+    "JavaScript 代码片段：箭头函数、对象字面量与数组方法。",
+    "SQL 语句：SELECT / JOIN / GROUP BY，大小写与下划线都计入击键。",
+    "代码符号 {} () [] ; = + - * / < > _：程序员专用，Shift 组合键不计入。",
+    "数字小键盘：纯数字串，练右手食指与中指的快速定位。",
+    "错字本：自动收集你打错最多的字符，生成针对性练习文本。",
+    "每日挑战：按当天日期固定选一篇英文短文，每天一条成绩。",
+    "在设置页填入任意文本，点「应用并练习」即可用自己的内容练习。"
+]
+GroupNames: ["全部", "标准指法", "英文单词", "英文文章", "拼音中文", "编程代码", "数字与符号", "实战挑战"]
+Tabs: ["练习", "成绩", "课程", "教程", "设置"]
+
+// ----------------------------------------------------------------------
+// 分级词库：每项 "单词|中文词义"，练习页逐词提示词义（打字背单词）
+// ----------------------------------------------------------------------
+KetPairs: ["apple|苹果", "book|书", "cat|猫", "dog|狗", "egg|蛋", "fish|鱼", "green|绿色", "happy|快乐", "ice|冰", "jump|跳", "kite|风筝", "lion|狮子", "milk|牛奶", "name|名字", "orange|橙子", "pen|笔", "queen|女王", "rain|雨", "sun|太阳", "tree|树", "umbrella|伞", "water|水", "window|窗", "yellow|黄色", "zoo|动物园", "friend|朋友", "school|学校", "teacher|老师", "morning|早晨", "night|夜晚"]
+JuniorPairs: ["answer|回答", "beautiful|美丽", "because|因为", "between|之间", "birthday|生日", "breakfast|早餐", "careful|仔细", "classroom|教室", "different|不同", "difficult|困难", "evening|傍晚", "exercise|练习", "favourite|最爱", "festival|节日", "grandparent|祖辈", "holiday|假期", "important|重要", "language|语言", "library|图书馆", "mountain|山", "newspaper|报纸", "practice|练习", "question|问题", "remember|记得", "science|科学", "station|车站", "tomorrow|明天", "travel|旅行", "village|村庄", "weather|天气"]
+SeniorPairs: ["achieve|达成", "analyse|分析", "attitude|态度", "campaign|活动", "challenge|挑战", "conclusion|结论", "confidence|信心", "consider|考虑", "culture|文化", "decision|决定", "development|发展", "environment|环境", "evidence|证据", "experience|经验", "generation|一代", "independent|独立", "influence|影响", "knowledge|知识", "material|材料", "opportunity|机会", "organization|组织", "particular|特定", "perspective|视角", "phenomenon|现象", "principle|原则", "procedure|流程", "resource|资源", "responsible|负责", "strategy|策略", "technology|技术"]
+Cet4Pairs: ["abandon|放弃", "absolute|绝对", "accompany|陪伴", "accomplish|完成", "accurate|准确", "acquire|获得", "adapt|适应", "adequate|足够", "adjust|调整", "advantage|优势", "aggressive|进取", "alternative|替代", "ambition|抱负", "annual|年度", "apparent|明显", "approach|方法", "appropriate|恰当", "approve|批准", "assess|评估", "assume|假定", "attribute|归因", "available|可用", "benefit|益处", "budget|预算", "capacity|容量", "commit|承诺", "compete|竞争", "concentrate|专注", "consequence|后果", "consistent|一致"]
+Cet6Pairs: ["abnormal|异常", "abolish|废除", "abstract|抽象", "absurd|荒谬", "abundant|丰富", "accelerate|加速", "accessible|可及", "accommodate|容纳", "accumulate|积累", "acknowledge|承认", "acute|尖锐", "adhere|坚持", "advocate|倡导", "aesthetic|审美", "affiliate|附属", "aggregate|合计", "alleviate|缓解", "ambiguous|含糊", "analogy|类比", "anticipate|预期", "arbitrary|任意", "authentic|真实", "autonomy|自治", "bewilder|迷惑", "coherent|连贯", "compile|编译", "comprehensive|全面", "conceive|构想", "consecutive|连续", "conspicuous|显眼"]
+CodePairs: ["variable|变量", "function|函数", "object|对象", "array|数组", "string|字符串", "integer|整数", "boolean|布尔", "compiler|编译器", "runtime|运行时", "syntax|语法", "keyword|关键字", "pointer|指针", "buffer|缓冲", "thread|线程", "process|进程", "memory|内存", "database|数据库", "query|查询", "index|索引", "module|模块", "package|包", "import|导入", "export|导出", "interface|接口", "inheritance|继承", "iterator|迭代器", "callback|回调", "closure|闭包", "template|模板", "namespace|命名空间"]
+
+// ----------------------------------------------------------------------
+// 文章、代码、拼音素材
+// ----------------------------------------------------------------------
+Articles: [
+    "the quick brown fox jumps over the lazy dog. practice makes perfect, and every keystroke is a small step toward real speed and accuracy.",
+    "a good typist never looks at the keyboard. keep your eyes on the screen, let your fingers remember where every letter lives, and trust the rhythm you build each day.",
+    "typing is not a race against other people. it is a quiet conversation between your thoughts and the page: the faster your hands disappear, the clearer your ideas become.",
+    "in the morning the light came through the window and the whole room turned gold. she opened her notebook, wrote one line, then another, and forgot about the clock.",
+    "software is built one small decision at a time. name things clearly, keep functions short, test the edge cases, and leave the code a little cleaner than you found it."
+]
+CodePy: [
+    "def fibonacci(n): a, b = 0, 1; result = []; ",
+    "for i in range(n): result.append(a); a, b = b, a + b; ",
+    "class Parser: def __init__(self, source): self.tokens = tokenize(source); ",
+    "with open(path, encoding='utf-8') as f: lines = [line.strip() for line in f if line.strip()]; ",
+    "total = sum(value * weight for value, weight in zip(values, weights) if value > 0); "
+]
+CodeJs: [
+    "const result = items.filter(x => x.active).map(x => ({ id: x.id, name: x.name })); ",
+    "function debounce(fn, delay) { let timer = null; return function () { clearTimeout(timer); timer = setTimeout(fn, delay); }; } ",
+    "const state = { count: 0, items: [] }; Object.keys(state).forEach(key => console.log(key, state[key])); ",
+    "async function load(path) { const res = await fetch(path); if (!res.ok) throw new Error('load failed'); return res.json(); } "
+]
+CodeSql: [
+    "SELECT user_id, COUNT(*) AS total FROM records WHERE created_at > '2026-01-01' GROUP BY user_id ORDER BY total DESC; ",
+    "UPDATE accounts SET status = 'active', updated_at = NOW() WHERE last_login IS NOT NULL AND status = 'pending'; ",
+    "SELECT a.name, b.score FROM students a LEFT JOIN scores b ON a.id = b.student_id WHERE b.score >= 60; ",
+    "CREATE INDEX idx_records_course ON records (course, mode); ALTER TABLE records ADD COLUMN accuracy INTEGER DEFAULT 0; "
+]
+PoemLines: ["chuang qian ming yue guang", "yi shi di shang shuang", "ju tou wang ming yue", "di tou si gu xiang", "chun mian bu jue xiao", "chu chu wen ti niao", "ye lai feng yu sheng", "hua luo zhi duo shao", "bai ri yi shan jin", "huang he ru hai liu", "yu qiong qian li mu", "geng shang yi ceng lou"]
+Syllables: ["zhong", "guo", "ren", "min", "ni", "hao", "xue", "xi", "da", "jia", "jin", "tian", "ming", "tian", "shi", "jian", "sheng", "huo", "gong", "zuo", "peng", "you", "kai", "xin", "jian", "kang", "yin", "yue", "tu", "shu"]
+Alphabet: "abcdefghijklmnopqrstuvwxyz0123456789;,.'/[]-="
+
+// ----------------------------------------------------------------------
+// 12 课时指法教程（名称 / 正文 / 对应课程）
+// ----------------------------------------------------------------------
+TutorialNames: ["01 坐姿与手位", "02 认识基准键 f j", "03 加入 d k", "04 加入 s l", "05 加入 a ;", "06 加入 g h", "07 上排伸展", "08 下排伸展", "09 数字与符号", "10 盲打与节奏", "11 单词与文章", "12 速度与错字本"]
+TutorialCourses: ["基准键 f j", "基准键 f j", "基准键 d k", "基准键 s l", "基准键 a ;", "基准键 g h", "上排键", "下排键", "数字与符号", "全字母", "英文文章", "错字本"]
+TutorialText: [
+    "第 1 课 · 坐姿与手位\n\n屏幕与视线平齐，手腕悬空不要压在桌沿；双肘自然弯曲约 90 度。双手食指轻放在 f 与 j 的凸起定位点上，其余手指依次落在 a s d 与 k l ;，拇指悬在空格键两侧。\n\n先不打字，只做「落位—抬手—再落位」十次。基准键是所有键位的坐标原点，手位一乱，后面全是硬背。",
+    "第 2 课 · 认识基准键 f j\n\n只打 f 与 j。左手食指管 f，右手食指管 j，打完立刻回到原位，不要用中指去帮忙。\n\n这一关的目标不是速度，是「不看键盘也能摸回 f 和 j」。练习页会实时给出 WPM 与准确率，先让准确率稳定在 95% 以上再提速。",
+    "第 3 课 · 加入 d k\n\n左手中指管 d，右手中指管 k。从基准键出发，中指向上前方轻伸一格即可，手掌不要整体抬起。\n\n节奏口诀：落位、伸指、击键、回位。每一步都慢一点，把动作做完整，肌肉记忆才不会记错位置。",
+    "第 4 课 · 加入 s l\n\n无名指最不灵活，s 与 l 是很多人第一个瓶颈。可以先把速度降到平时的一半，确认每次都是无名指独立发力。\n\n如果出现连续错键，打开严格模式：错字必须先退格修正才能继续，逼自己把动作做对。",
+    "第 5 课 · 加入 a ;\n\n小指管 a 与分号。小指短，最容易够不到，解决办法是手腕微微向内收，而不是把整只手往外挪。\n\n打完一组后看看热力图：如果 a 或 ; 的颜色明显更深，说明这一指需要单独加练。",
+    "第 6 课 · 加入 g h\n\n食指要横向管两列：左手食指 f 与 g，右手食指 j 与 h。这是盲打第一个真正的难点。\n\n八个基准键综合练习 asdf jkl; 建议连打三遍，每遍之间停十秒，回想每个手指的位置再开始。",
+    "第 7 课 · 上排伸展\n\nqwertyuiop 在基准键上方一格：左手小指 q、无名指 w、中指 e、食指 r t；右手食指 y u、中指 i、无名指 o、小指 p。\n\n关键不是伸得远，而是打完立刻回到基准键。回位动作练好了，上排才不会越打越飘。",
+    "第 8 课 · 下排伸展\n\nzxcvbnm,./ 在基准键下方一格。下排比上排更难，因为手指向掌心收，容易带动手腕下沉。\n\n保持手腕高度不变，只动手指；逗号、句号、斜杠由右手小指与无名指负责。",
+    "第 9 课 · 数字与符号\n\n数字行跨度最大，1 到 0 需要跨越整个键盘。建议先按 4 5 6 7（食指区）练熟，再向两侧扩展。\n\n分号、引号、斜杠这类标点由小指负责，宁可慢半拍也别用错手指。严格模式在这里很有用。",
+    "第 10 课 · 盲打与节奏\n\n把视线固定在屏幕上的目标文本，用余光感受手指位置。打错时不要急着看键盘，用退格修正再继续。\n\n稳定的节奏比爆发速度更重要：以自己能保持 97% 准确率的速度打，速度会自己长上来。连击数到 10 的倍数时会有一声提示音，那是节奏稳的信号。",
+    "第 11 课 · 单词与文章\n\n从单字符进入真实文本：词间空格、大小写、标点都计入击键。分级词库从 KET 到六级共 180 词，练习页会在提示栏给出当前词的中文词义。\n\n英文文章与代码片段更接近真实工作：先看一眼整句，再按词组而不是逐字母打，节奏会顺很多。",
+    "第 12 课 · 速度与错字本\n\n每轮结算都会把错键写进错字本。打开「错字本」课程，系统会把你打错最多的字符反复编排成练习文本，这是最省时的提速方式。\n\n每天再打一次「每日挑战」，用同一篇文章比较不同日期的 WPM 曲线。速度训练的本质是减少犹豫，不是把手指抡得更快。"
+]
+
+DataFile: Path User("records.tsv")
+ProgressFile: Path User("progress.tsv")
+MistakeFile: Path User("mistakes.tsv")
+
+// ----------------------------------------------------------------------
+// 状态（事件回调是独立栈帧，跨事件状态一律走 Global_Set / Global_Get）
+// ----------------------------------------------------------------------
+Global_Set("course", "基准键 f j")
+Global_Set("group", "全部")
+Global_Set("mode", "定长")
+Global_Set("seconds", 60)
+Global_Set("strict", "0")
+Global_Set("sound", "1")
+Global_Set("showkeys", "1")
+Global_Set("milestone", "1")
+Global_Set("custom", "")
+Global_Set("state", "idle")
+Global_Set("target", "")
+Global_Set("typed", "")
+Global_Set("errors", 0)
+Global_Set("keys", 0)
+Global_Set("correct", 0)
+Global_Set("combo", 0)
+Global_Set("maxcombo", 0)
+Global_Set("startMs", 0)
+Global_Set("elapsed", 0)
+Global_Set("heatRaw", "")
+Global_Set("pressed", "")
+Global_Set("records", [])
+Global_Set("tutorial", "0")
+Global_Set("view", "0")
+
+// ----------------------------------------------------------------------
+// 界面声明（100% 由 .ac 描述，宿主只转发 UICmd）
+// ----------------------------------------------------------------------
+UI_Window("Ark Keyboard · 打字练习与测速", 1320, 900)
+UI_Text("brand", "Ark Keyboard")
+UI_Text("sub", "打字练习与测速 · 全栈 Aft Code 0.1.008")
+UI_Tabs("tabs", Tabs, "0", "on_tab")
+UI_Key("p_capture", "on_key")
+UI_Set("side_progress", "0 / 26")
+UI_Set("side_percent", "0")
+UI_Set("side_tip", "从教程第 1 课开始")
+
+UI_Badge("p_course", "课程 · 基准键 f j", "accent")
+UI_Badge("p_mode", "模式 · 定长", "")
+UI_Badge("p_state", "待开始", "")
+UI_Metric("p_wpm", "WPM", "0", "每分钟词数", "accent")
+UI_Metric("p_acc", "准确率", "100%", "正确击键 / 总击键", "success")
+UI_Metric("p_combo", "连击", "0", "最长 0", "")
+UI_Metric("p_time", "用时", "0s", "首键开始计时", "")
+UI_Metric("p_errors", "错误", "0", "错键计入热力图", "warning")
+UI_Metric("p_progress", "进度", "0%", "目标 0 字符", "")
+UI_Type("p_type", "", "", "idle", "")
+UI_Keyboard("p_keys", "", "{}", "", "目标键以蓝色标出")
+UI_Set("p_title", "准备开始")
+UI_Set("p_meta", "按任意字符键开始计时 · 不需要点「开始」")
+UI_Set("p_hint", "Esc 重置 · Tab 换一句 · Backspace 退格 · Enter 提前结算")
+UI_Button("p_start", "开始 / 重开", "on_start", "p")
+UI_Button("p_skip", "换一句", "on_skip", "p")
+UI_Button("p_reset", "重置统计", "on_reset", "p")
+
+UI_Metric("s_best", "最佳 WPM", "0", "历史最高", "accent")
+UI_Metric("s_avg", "平均 WPM", "0", "全部成绩", "")
+UI_Metric("s_total", "练习次数", "0", "已记录", "success")
+UI_Chart("s_chart", "line", [], [], "成绩趋势")
+UI_List("s_records", [], "最近成绩", "on_record")
+UI_Keyboard("s_keys", "", "{}", "", "")
+UI_Set("s_detail", "点一条成绩查看详情。")
+UI_Button("s_refresh", "刷新成绩", "on_refresh", "s")
+UI_Button("s_copy", "复制成绩", "on_copy", "s")
+
+UI_Chips("c_groups", GroupNames, "课程分类", "on_group")
+UI_Set("c_list_meta", "共 26 门课程 · 点选切换")
+UI_Set("c_detail", LessonDesc[0])
+UI_Segmented("c_mode", ["定长", "定时", "自由"], "定长", "on_mode")
+UI_Segmented("c_duration", ["30 秒", "60 秒", "120 秒"], "60 秒", "on_duration")
+UI_Button("c_start", "练这门课", "on_course_start", "c")
+
+UI_Metric("t_lessons", "教程课时", "12", "从基准键到盲打", "accent")
+UI_Metric("t_done", "已通关", "0", "共 26 关", "success")
+UI_Metric("t_words", "分级词库", "210", "7 组 · 含编程词汇", "")
+UI_Set("t_detail_title", "第 1 课 · 01 坐姿与手位")
+UI_Set("t_detail", TutorialText[0])
+UI_Set("t_list_meta", "12 课时 · 当前第 1 课")
+UI_Set("t_map_meta", "已完成 0 / 26 关")
+UI_Button("t_practice", "练这一课", "on_tutorial_start", "t")
+UI_Button("t_next", "下一课", "on_tutorial_next", "t")
+UI_Button("t_daily", "开始每日挑战", "on_daily", "t")
+UI_Button("t_mistakes", "练错字本", "on_mistakes", "t")
+
+UI_Switch("g_strict", "严格模式（错字必须退格修正）", "0", "on_strict")
+UI_Switch("g_sound", "按键音反馈", "1", "on_sound")
+UI_Switch("g_keys", "显示键盘", "1", "on_keys")
+UI_Switch("g_milestone", "连击里程碑提示", "1", "on_milestone")
+UI_Input("g_custom", "自定义练习文本", "")
+UI_Button("g_apply", "应用并练习", "on_apply", "g")
+UI_Button("g_clear", "清空成绩记录", "on_clear", "g")
+UI_Button("g_copy", "导出成绩（剪贴板）", "on_copy", "g")
+UI_Set("g_detail", "Ark Keyboard · 打字练习与测速（26.12.0.1）\n\n· 100% 业务逻辑由 Aft Code .ac 编写，Go 宿主只负责窗口与状态桥\n· 26 门课程 / 12 课时教程 / 210 个分级词条 / 5 篇英文文章 / 13 段代码\n· 成绩、关卡进度、错字本保存在 data/ 目录，纯文本、不联网\n· 灰框为待打字符，打对变蓝、打错变红，字体统一转白\n· WPM = 正确击键 / 5 / 分钟；准确率 = 正确击键 / 总击键\n\n快捷键\nEsc 重置本轮 · Tab 换一句 · Backspace 退格 · Enter 提前结算\nCtrl / Alt / Win 组合键不拦截，可正常使用系统快捷键\n电脑端页面导航统一左侧栏（手机形态沉底）\n\n设计：Apple HIG · FastSkin · Aft Code 0.1.008")
+UI_Status("Ark Keyboard · 就绪 · 全栈 AC")
+UI_Show()
+UI_Run()
+
+// ======================================================================
+// 工具函数
+// ======================================================================
+
+Funct inList(list, v) {
+    if List_Index(list, v) >= 0 { return 1 }
+    return 0
+}
+
+// 把错误键序列统计成热力图 JSON（只统计可安全作为 JSON 键的字符）。
+Funct heatJSON(raw) {
+    Q: '"'
+    J: "{"
+    First: 1
+    for each C in Str Chars(Alphabet) {
+        N: 0
+        for each E in Str Chars(raw) {
+            if E == C { N: N + 1 }
+        }
+        if N > 0 {
+            if First == 0 { J: J + "," }
+            J: J + Q + C + Q + ":" + N
+            First: 0
+        }
+    }
+    return J + "}"
+}
+
+// 字符课程：随机取字符，每 6 个插入一个空格，形成可读的分节。
+Funct makeCharsText(chars, length) {
+    A: Str Chars(chars)
+    N: Count(A)
+    if N == 0 { return "asdf jkl; asdf" }
+    Filler: Str Repeat("x", length)
+    T: ""
+    i: 0
+    for each D in Str Chars(Filler) {
+        R: Math Random(N)
+        T: T + A[R]
+        i: i + 1
+        if i - Math Floor(i / 6) * 6 == 0 { T: T + " " }
+    }
+    return Str Trim(T)
+}
+
+// 词表课程：随机取词，词间单空格。
+Funct makeWordsText(pool, count) {
+    N: Count(pool)
+    if N == 0 { return "the quick brown fox" }
+    Filler: Str Repeat("x", count)
+    T: ""
+    for each D in Str Chars(Filler) {
+        R: Math Random(N)
+        T: T + pool[R] + " "
+    }
+    return Str Trim(T)
+}
+
+// 把一段素材重复铺到指定长度（文章 / 代码课程）。
+Funct expandText(base, length) {
+    T: ""
+    R: Str Repeat("x", 14)
+    for each D in Str Chars(R) {
+        if Str Length(T) < length { T: T + base + " " }
+    }
+    return Str Slice(T, 0, length)
+}
+
+// 按课程返回 "单词|词义" 对列表。
+Funct pairsOf(course) {
+    Out: []
+    if course == "KET 核心词" { Out: KetPairs }
+    if course == "初中词汇" { Out: JuniorPairs }
+    if course == "高中词汇" { Out: SeniorPairs }
+    if course == "四级词汇" { Out: Cet4Pairs }
+    if course == "六级词汇" { Out: Cet6Pairs }
+    if course == "代码符号" { Out: CodePairs }
+    return Out
+}
+
+Funct poolOf(course) {
+    Out: []
+    for each P in pairsOf(course) {
+        S: Str Split(P, "|")
+        Out: Push(Out, S[0])
+    }
+    return Out
+}
+
+Funct meansOf(course) {
+    Out: []
+    for each P in pairsOf(course) {
+        S: Str Split(P, "|")
+        if Count(S) > 1 { Out: Push(Out, S[1]) }
+        if Count(S) < 2 { Out: Push(Out, "") }
+    }
+    return Out
+}
+
+Funct lessonLinesFor(group) {
+    Out: []
+    i: 0
+    for each N in LessonNames {
+        if group == "全部" { Out: Push(Out, N + "|" + LessonLevels[i]) }
+        if group != "全部" {
+            if LessonGroups[i] == group { Out: Push(Out, N + "|" + LessonLevels[i]) }
+        }
+        i: i + 1
+    }
+    return Out
+}
+
+Funct tutorialLines() {
+    Out: []
+    i: 0
+    for each N in TutorialNames {
+        Out: Push(Out, N + "|第 " + (i + 1) + " 课")
+        i: i + 1
+    }
+    return Out
+}
+
+// 错字本：把历史错键汇总成字符表。
+Funct mistakeChars() {
+    Raw: File Read(MistakeFile)
+    Chars: ""
+    for each L in Str Split(Raw, "\n") {
+        if Str Length(Str Trim(L)) > 0 { Chars: Chars + Str Trim(L) }
+    }
+    if Str Length(Chars) < 4 { return "asdfjkl;" }
+    return Chars
+}
+
+// 每日挑战：按当天日期固定选一篇文章。
+Funct dailyText() {
+    Day: Str Slice(Time Format(Time Now()), 8, 10)
+    N: Math Number(Day)
+    if N < 1 { N: 1 }
+    I: N - Math Floor(N / Count(Articles)) * Count(Articles)
+    return expandText(Articles[I], 240)
+}
+
+Funct codeText(course) {
+    Pool: CodePy
+    if course == "JavaScript 片段" { Pool: CodeJs }
+    if course == "SQL 语句" { Pool: CodeSql }
+    R: Math Random(Count(Pool))
+    return expandText(Pool[R], 300)
+}
+
+// 按当前课程与模式生成目标文本。
+Funct targetText() {
+    Course: Global_Get("course")
+    Idx: List_Index(LessonNames, Course)
+    if Idx < 0 { Idx: 0 }
+    Len: 96
+    if Global_Get("mode") == "定时" { Len: 720 }
+    if Global_Get("mode") == "自由" { Len: 240 }
+    if Course == "自定义文本" {
+        C: Global_Get("custom")
+        if Str Length(C) > 2 { return Str Slice(C, 0, 400) }
+        return makeCharsText("asdfjkl;", Len)
+    }
+    if Course == "错字本" { return makeCharsText(mistakeChars(), Len) }
+    if Course == "每日挑战" { return dailyText() }
+    if Course == "英文文章" {
+        R: Math Random(Count(Articles))
+        return expandText(Articles[R], Len)
+    }
+    if Course == "拼音音节" { return makeWordsText(Syllables, 30) }
+    if Course == "诗词拼音" { return makeWordsText(PoemLines, 24) }
+    if Course == "数字小键盘" { return makeCharsText("0123456789", Len) }
+    if inList(["Python 片段", "JavaScript 片段", "SQL 语句"], Course) == 1 {
+        return codeText(Course)
+    }
+    if Count(pairsOf(Course)) > 0 { return makeWordsText(poolOf(Course), 26) }
+    return makeCharsText(LessonChars[Idx], Len)
+}
+
+// 读取成绩 / 进度文件 → 行列表（跳过空行）。
+Funct loadRecords() {
+    Raw: File Read(DataFile)
+    if Str Length(Raw) == 0 { File Write(DataFile, "") }
+    Out: []
+    for each L in Str Split(Raw, "\n") {
+        if Str Length(Str Trim(L)) > 0 { Out: Push(Out, Str Trim(L)) }
+    }
+    Global_Set("records", Out)
+    return Out
+}
+
+Funct loadProgress() {
+    Raw: File Read(ProgressFile)
+    if Str Length(Raw) == 0 { File Write(ProgressFile, "") }
+    Out: []
+    for each L in Str Split(Raw, "\n") {
+        if Str Length(Str Trim(L)) > 0 { Out: Push(Out, Str Trim(L)) }
+    }
+    return Out
+}
+
+Funct mapLines() {
+    Done: loadProgress()
+    Out: []
+    i: 0
+    for each N in LessonNames {
+        State: "未完成 · " + LessonGroups[i]
+        if List_Index(Done, N) >= 0 { State: "已完成 · " + LessonLevels[i] }
+        Out: Push(Out, N + "|" + State)
+        i: i + 1
+    }
+    return Out
+}
+
+// 当前统计：[WPM, 准确率, CPM, 用时秒, 进度百分比]
+Funct stats() {
+    Start: Global_Get("startMs")
+    Idle: 0
+    if Start == 0 { Start: Time Now(); Idle: 1 }
+    E: (Time Now() - Start) / 1000
+    if E < 1 { E: 1 }
+    if Global_Get("state") == "done" { E: Global_Get("elapsed") }
+    if Idle == 1 { E: 0 }
+    C: Global_Get("correct")
+    K: Global_Get("keys")
+    Wpm: 0
+    if E > 0 { Wpm: Math Floor(C * 60 / (E * 5)) }
+    Cpm: 0
+    if E > 0 { Cpm: Math Floor(C * 60 / E) }
+    Acc: 100
+    if K > 0 { Acc: Math Floor(C * 100 / K) }
+    Pct: 0
+    Total: Str Length(Global_Get("target"))
+    if Total > 0 { Pct: Math Floor(Str Length(Global_Get("typed")) * 100 / Total) }
+    Out: []
+    Out: Push(Out, Wpm)
+    Out: Push(Out, Acc)
+    Out: Push(Out, Cpm)
+    Out: Push(Out, Math Round(E))
+    Out: Push(Out, Pct)
+    return Out
+}
+
+Funct nextKey() {
+    T: Str Chars(Global_Get("target"))
+    P: Str Length(Global_Get("typed"))
+    if P >= Count(T) { return "" }
+    return T[P]
+}
+
+Funct stamp() {
+    return Str Slice(Time Format(Time Now()), 5, 16)
+}
+
+// 打字背单词：提示当前词的中文词义。
+Funct currentHint() {
+    Course: Global_Get("course")
+    Pairs: pairsOf(Course)
+    if Count(Pairs) == 0 {
+        if Course == "英文文章" { return "按词组打，别逐字母念 · 空格和标点都计入击键" }
+        if Course == "错字本" { return "这些是你最常打错的字符 · 慢一点换准确率" }
+        if Course == "每日挑战" { return "今日固定文章 · 每天同一篇，比的是曲线" }
+        return "Esc 重置 · Tab 换一句 · Backspace 退格 · Enter 提前结算"
+    }
+    Target: Global_Get("target")
+    Pos: Str Length(Global_Get("typed"))
+    Rem: Str Slice(Target, Pos, Str Length(Target))
+    Sp: Str Index(Rem, " ")
+    W: Rem
+    if Sp >= 0 { W: Str Slice(Rem, 0, Sp) }
+    M: ""
+    for each P in Pairs {
+        S: Str Split(P, "|")
+        if S[0] == W { M: S[1] }
+    }
+    if Str Length(M) > 0 { return "当前词 " + W + " · " + M + " · 空格也计入击键" }
+    return "Esc 重置 · Tab 换一句 · Backspace 退格 · Enter 提前结算"
+}
+
+// ----------------------------------------------------------------------
+// 渲染：所有可见内容都由 .ac 推给宿主
+// ----------------------------------------------------------------------
+Funct refresh() {
+    S: stats()
+    State: Global_Get("state")
+    Course: Global_Get("course")
+    Mode: Global_Get("mode")
+    Target: Global_Get("target")
+    Typed: Global_Get("typed")
+    Next: nextKey()
+    Heat: heatJSON(Global_Get("heatRaw"))
+    Pressed: Global_Get("pressed")
+
+    UI_Type("p_type", Target, Typed, State, Global_Get("strict"))
+    if Global_Get("showkeys") == "1" {
+        UI_Keyboard("p_keys", Next, Heat, Pressed, "下一个 · " + Next)
+    } else {
+        UI_Keyboard("p_keys", "", "{}", "", "hidden")
+    }
+    UI_Badge("p_course", "课程 · " + Course, "accent")
+    UI_Badge("p_mode", "模式 · " + Mode, "")
+    if State == "running" { UI_Badge("p_state", "进行中", "success") }
+    if State == "idle" { UI_Badge("p_state", "待开始", "") }
+    if State == "done" { UI_Badge("p_state", "已完成", "warning") }
+    UI_Metric("p_wpm", "WPM", S[0], "CPM " + S[2], "accent")
+    UI_Metric("p_acc", "准确率", S[1] + "%", "正确 " + Global_Get("correct") + " / " + Global_Get("keys"), "success")
+    UI_Metric("p_combo", "连击", Global_Get("combo"), "最长 " + Global_Get("maxcombo"), "")
+    if Mode == "定时" {
+        Left: Global_Get("seconds") - S[3]
+        if Left < 0 { Left: 0 }
+        UI_Metric("p_time", "剩余", Left + "s", "用时 " + S[3] + "s", "")
+    } else {
+        UI_Metric("p_time", "用时", S[3] + "s", "首键开始计时", "")
+    }
+    UI_Metric("p_errors", "错误", Global_Get("errors"), "错键计入热力图", "warning")
+    UI_Metric("p_progress", "进度", S[4] + "%", "目标 " + Str Length(Target) + " 字符", "")
+    if State == "running" {
+        UI_Set("p_title", "正在练习 · " + Course)
+        UI_Set("p_meta", "模式 " + Mode + " · " + S[0] + " WPM · 准确率 " + S[1] + "%")
+    }
+    if State == "idle" {
+        UI_Set("p_title", "准备开始 · " + Course)
+        UI_Set("p_meta", "按任意字符键开始计时 · 不需要点「开始」")
+    }
+    if State == "done" {
+        UI_Set("p_title", "本轮完成 · " + Course)
+        UI_Set("p_meta", "Tab 换一句 · Enter 再来一次")
+    }
+    UI_Set("p_hint", currentHint())
+    UI_Status(Course + " · " + Mode + " · " + State + " · " + S[0] + " WPM")
+    return 1
+}
+
+// 成绩页：最佳 / 平均 / 次数 / 趋势 / 列表 / 热力图。
+Funct renderStats(records) {
+    Recent: Reverse(Slice(records, Count(records) - 12, Count(records)))
+    Chrono: Reverse(Recent)
+    Labels: []
+    Values: []
+    Best: 0
+    Sum: 0
+    for each L in Chrono {
+        P: Str Split(L, "|")
+        Labels: Push(Labels, Str Slice(P[0], 0, 11))
+        if Count(P) > 1 { Values: Push(Values, Math Number(P[1])) }
+    }
+    for each L in records {
+        P: Str Split(L, "|")
+        W: 0
+        if Count(P) > 1 { W: Math Number(P[1]) }
+        if W > Best { Best: W }
+        Sum: Sum + W
+    }
+    Avg: 0
+    if Count(records) > 0 { Avg: Math Round(Sum / Count(records)) }
+    UI_Metric("s_best", "最佳 WPM", Best, "历史最高", "accent")
+    UI_Metric("s_avg", "平均 WPM", Avg, "全部成绩", "")
+    UI_Metric("s_total", "练习次数", Count(records), "已记录", "success")
+    UI_Chart("s_chart", "line", Labels, Values, "成绩趋势 · WPM")
+    UI_List("s_records", Recent, "最近成绩（共 " + Count(records) + " 次）", "on_record")
+    UI_Keyboard("s_keys", "", heatJSON(Global_Get("heatRaw")), "", "")
+    return 1
+}
+
+// 教程页与关卡进度。
+Funct renderTutorial() {
+    I: Math Number(Global_Get("tutorial"))
+    if I < 0 { I: 0 }
+    if I >= Count(TutorialNames) { I: Count(TutorialNames) - 1 }
+    UI_List("t_list", tutorialLines(), "12 课时 · 当前第 " + (I + 1) + " 课", "on_tutorial")
+    UI_Set("t_detail_title", "第 " + (I + 1) + " 课 · " + TutorialNames[I])
+    UI_Set("t_detail", TutorialText[I])
+    UI_Set("t_list_meta", "12 课时 · 点选切换 · 对应课程 " + TutorialCourses[I])
+    UI_Metric("t_lessons", "教程课时", Count(TutorialNames), "当前第 " + (I + 1) + " 课", "accent")
+    return 1
+}
+
+Funct renderProgress() {
+    Done: loadProgress()
+    Total: Count(LessonNames)
+    UI_List("t_map", mapLines(), "已完成 " + Count(Done) + " / " + Total + " 关", "on_map")
+    UI_Set("t_map_meta", "已完成 " + Count(Done) + " / " + Total + " 关 · 通关后自动记录")
+    UI_Set("side_progress", Count(Done) + " / " + Total)
+    UI_Set("side_percent", Math Floor(Count(Done) * 100 / Total))
+    UI_Metric("t_done", "已通关", Count(Done), "共 " + Total + " 关", "success")
+    if Count(Done) == 0 { UI_Set("side_tip", "从教程第 1 课开始") }
+    if Count(Done) > 0 { UI_Set("side_tip", "继续冲关 · 已完成 " + Count(Done) + " 门课程") }
+    return 1
+}
+
+// 结算：写成绩、关卡进度、错字本，刷新页面并给出反馈。
+Funct finish() {
+    if Global_Get("state") == "done" { return 1 }
+    if Global_Get("startMs") == 0 { Global_Set("startMs", Time Now() - 1000) }
+    E: (Time Now() - Global_Get("startMs")) / 1000
+    if E < 1 { E: 1 }
+    Global_Set("elapsed", Math Round(E))
+    Global_Set("state", "done")
+    S: stats()
+    Stamp: stamp()
+    Course: Global_Get("course")
+    Mode: Global_Get("mode")
+    Main: Stamp + " · " + Course + " · " + S[0] + " WPM · " + S[1] + "%"
+    Line: Main + "|" + S[0] + "|" + S[1] + "|" + Course + "|" + Mode + "|" + Global_Get("errors") + "|" + S[3]
+    if Str Length(File Read(DataFile)) == 0 { File Write(DataFile, "") }
+    File Append(DataFile, Line + "\n")
+    if Str Length(Global_Get("heatRaw")) > 0 {
+        File Append(MistakeFile, Global_Get("heatRaw") + "\n")
+    }
+    Done: loadProgress()
+    if List_Index(Done, Course) < 0 { File Append(ProgressFile, Course + "\n") }
+    Records: loadRecords()
+    renderStats(Records)
+    renderProgress()
+    refresh()
+    UI_Toast("本轮完成 · " + S[0] + " WPM · 准确率 " + S[1] + "%")
+    if Global_Get("sound") == "1" { UI_Beep("done") }
+    return 1
+}
+
+// 重开一轮：重置统计、生成新文本。
+Funct restart() {
+    Global_Set("state", "idle")
+    Global_Set("target", targetText())
+    Global_Set("typed", "")
+    Global_Set("errors", 0)
+    Global_Set("keys", 0)
+    Global_Set("correct", 0)
+    Global_Set("combo", 0)
+    Global_Set("maxcombo", 0)
+    Global_Set("startMs", 0)
+    Global_Set("elapsed", 0)
+    Global_Set("pressed", "")
+    refresh()
+    return 1
+}
+
+Funct startCourse(name) {
+    Global_Set("course", name)
+    UI_Tabs("tabs", Tabs, "0", "on_tab")
+    restart()
+    UI_Toast("课程 · " + name)
+    return 1
+}
+
+// ======================================================================
+// 事件处理
+// ======================================================================
+
+Funct on_tab(view) {
+    Global_Set("view", view)
+    UI_Tabs("tabs", Tabs, view, "on_tab")
+    if view == "1" { renderStats(loadRecords()) }
+    if view == "2" { UI_Status("课程 · 当前 " + Global_Get("course")) }
+    if view == "3" { renderTutorial(); renderProgress() }
+    if view == "4" { UI_Status("设置 · 改动立即生效") }
+    return 1
+}
+
+Funct on_key(key) {
+    if key == "ESC" { restart(); UI_Toast("已重置本轮"); return 1 }
+    if key == "TAB" { restart(); UI_Toast("换了一句"); return 1 }
+    State: Global_Get("state")
+    if key == "ENTER" {
+        if State == "done" { restart() }
+        if State == "idle" { restart(); UI_Toast("按任意字符键开始计时") }
+        if State == "running" { finish() }
+        return 1
+    }
+    if State == "done" { return 1 }
+    Typed: Global_Get("typed")
+    if key == "BACKSPACE" {
+        Chars: Str Chars(Typed)
+        N: Count(Chars)
+        if N > 0 {
+            New: ""
+            i: 0
+            for each C in Chars {
+                if i < N - 1 { New: New + C }
+                i: i + 1
+            }
+            Global_Set("typed", New)
+        }
+        Global_Set("pressed", "BACKSPACE")
+        refresh()
+        return 1
+    }
+    if Str Length(key) != 1 { return 1 }
+    // 大小写敏感：代码 / 文章课程里有大写字母，不能把按键统一转小写。
+    K: key
+    Target: Global_Get("target")
+    Pos: Str Length(Typed)
+    if Pos >= Str Length(Target) { finish(); return 1 }
+    if State != "running" {
+        Global_Set("state", "running")
+        Global_Set("startMs", Time Now())
+        Global_Set("pressed", "")
+    }
+    Global_Set("pressed", Str Lower(K))
+    Global_Set("keys", Global_Get("keys") + 1)
+
+    // 严格模式：上一位打错时必须先退格，其余按键只累计错误。
+    if Global_Get("strict") == "1" {
+        if Pos > 0 {
+            TC: Str Chars(Target)
+            GC: Str Chars(Typed)
+            if GC[Pos - 1] != TC[Pos - 1] {
+                Global_Set("errors", Global_Get("errors") + 1)
+                Global_Set("combo", 0)
+                Global_Set("heatRaw", Global_Get("heatRaw") + Str Lower(TC[Pos - 1]))
+                if Global_Get("sound") == "1" { UI_Beep("err") }
+                refresh()
+                return 1
+            }
+        }
+    }
+    TC: Str Chars(Target)
+    Want: TC[Pos]
+    if K == Want {
+        Global_Set("typed", Typed + K)
+        Global_Set("correct", Global_Get("correct") + 1)
+        C: Global_Get("combo") + 1
+        Global_Set("combo", C)
+        if C > Global_Get("maxcombo") { Global_Set("maxcombo", C) }
+        if C - Math Floor(C / 10) * 10 == 0 {
+            if Global_Get("sound") == "1" { UI_Beep("combo") }
+            if Global_Get("milestone") == "1" { UI_Toast("连击 ×" + C + " · 保持节奏") }
+        } else {
+            if Global_Get("sound") == "1" { UI_Beep("ok") }
+        }
+    } else {
+        Global_Set("typed", Typed + K)
+        Global_Set("errors", Global_Get("errors") + 1)
+        Global_Set("combo", 0)
+        Global_Set("heatRaw", Global_Get("heatRaw") + Str Lower(Want))
+        if Global_Get("sound") == "1" { UI_Beep("err") }
+    }
+    if Global_Get("mode") != "定时" {
+        if Str Length(Global_Get("typed")) >= Str Length(Target) { finish(); return 1 }
+    }
+    refresh()
+    return 1
+}
+
+// 计时推进（仅定时模式需要；其余模式指标也会顺带刷新）。
+Funct on_tick(id) {
+    if Global_Get("state") != "running" { return 1 }
+    if Global_Get("mode") == "定时" {
+        E: (Time Now() - Global_Get("startMs")) / 1000
+        if E >= Global_Get("seconds") { finish(); return 1 }
+    }
+    refresh()
+    return 1
+}
+
+Funct on_start(id) { restart(); UI_Toast("新的一轮 · 按任意键开始"); return 1 }
+Funct on_skip(id) { restart(); UI_Toast("已换一句"); return 1 }
+Funct on_reset(id) { restart(); UI_Toast("统计已重置"); return 1 }
+Funct on_refresh(id) { renderStats(loadRecords()); UI_Toast("成绩已刷新"); return 1 }
+
+Funct on_mode(value) {
+    Global_Set("mode", value)
+    UI_Segmented("c_mode", ["定长", "定时", "自由"], value, "on_mode")
+    restart()
+    UI_Status("模式 · " + value)
+    return 1
+}
+Funct on_duration(value) {
+    P: Str Split(value, " ")
+    S: Math Number(P[0])
+    if S < 10 { S: 60 }
+    Global_Set("seconds", S)
+    UI_Segmented("c_duration", ["30 秒", "60 秒", "120 秒"], value, "on_duration")
+    if Global_Get("mode") == "定时" { restart() }
+    UI_Status("定时时长 · " + S + " 秒")
+    return 1
+}
+Funct on_strict(value) {
+    Global_Set("strict", value)
+    UI_Switch("g_strict", "严格模式（错字必须退格修正）", value, "on_strict")
+    UI_Toast("严格模式 · " + value)
+    return 1
+}
+Funct on_sound(value) {
+    Global_Set("sound", value)
+    UI_Switch("g_sound", "按键音反馈", value, "on_sound")
+    UI_Toast("按键音 · " + value)
+    return 1
+}
+Funct on_keys(value) {
+    Global_Set("showkeys", value)
+    UI_Switch("g_keys", "显示键盘", value, "on_keys")
+    refresh()
+    return 1
+}
+Funct on_milestone(value) {
+    Global_Set("milestone", value)
+    UI_Switch("g_milestone", "连击里程碑提示", value, "on_milestone")
+    UI_Toast("连击提示 · " + value)
+    return 1
+}
+
+Funct on_group(value) {
+    Global_Set("group", value)
+    Lines: lessonLinesFor(value)
+    UI_Chips("c_groups", GroupNames, "分类 · " + value, "on_group")
+    UI_List("c_list", Lines, "分类 " + value + " · 共 " + Count(Lines) + " 门", "on_course")
+    UI_Set("c_list_meta", "分类 " + value + " · 共 " + Count(Lines) + " 门 · 点选切换")
+    UI_Status("课程分类 · " + value)
+    return 1
+}
+
+Funct on_course(raw) {
+    P: Str Split(raw, "|")
+    Name: P[0]
+    Idx: List_Index(LessonNames, Name)
+    if Idx < 0 { return 0 }
+    UI_Set("c_detail", LessonDesc[Idx])
+    UI_Set("c_list_meta", "当前 · " + Name + " · " + LessonLevels[Idx])
+    startCourse(Name)
+    return 1
+}
+Funct on_course_start(id) { startCourse(Global_Get("course")); return 1 }
+
+Funct on_map(raw) {
+    P: Str Split(raw, "|")
+    Name: P[0]
+    Idx: List_Index(LessonNames, Name)
+    if Idx < 0 { return 0 }
+    startCourse(Name)
+    return 1
+}
+
+Funct on_tutorial(raw) {
+    P: Str Split(raw, "|")
+    I: List_Index(TutorialNames, P[0])
+    if I < 0 { return 0 }
+    Global_Set("tutorial", I)
+    renderTutorial()
+    UI_Toast("第 " + (I + 1) + " 课 · " + TutorialNames[I])
+    return 1
+}
+Funct on_tutorial_start(id) {
+    I: Math Number(Global_Get("tutorial"))
+    if I < 0 { I: 0 }
+    if I >= Count(TutorialCourses) { I: 0 }
+    startCourse(TutorialCourses[I])
+    return 1
+}
+Funct on_tutorial_next(id) {
+    I: Math Number(Global_Get("tutorial")) + 1
+    if I >= Count(TutorialNames) { I: 0 }
+    Global_Set("tutorial", I)
+    renderTutorial()
+    UI_Toast("第 " + (I + 1) + " 课 · " + TutorialNames[I])
+    return 1
+}
+Funct on_daily(id) { startCourse("每日挑战"); return 1 }
+Funct on_mistakes(id) { startCourse("错字本"); return 1 }
+
+Funct on_record(raw) {
+    P: Str Split(raw, "|")
+    if Count(P) < 6 { return 0 }
+    UI_Set("s_detail", "成绩详情\n\n时间：" + Str Slice(P[0], 0, 11) + "\n课程：" + P[3] + "\n模式：" + P[4] + "\nWPM：" + P[1] + "\n准确率：" + P[2] + "%\n错误：" + P[5] + "\n用时：" + P[6] + " 秒")
+    return 1
+}
+
+Funct on_apply(id) {
+    Custom: UI_Get("g_custom")
+    if Str Length(Str Trim(Custom)) < 3 {
+        UI_Toast("自定义文本至少 3 个字符")
+        return 0
+    }
+    Global_Set("custom", Str Trim(Custom))
+    startCourse("自定义文本")
+    UI_Toast("已应用自定义文本")
+    return 1
+}
+
+Funct on_clear(id) {
+    File Write(DataFile, "")
+    renderStats(loadRecords())
+    UI_Toast("成绩记录已清空")
+    return 1
+}
+
+Funct on_copy(id) {
+    Text: File Read(DataFile)
+    if Str Length(Str Trim(Text)) == 0 { UI_Toast("还没有成绩记录"); return 0 }
+    Clipboard_Set(Text)
+    UI_Toast("成绩已复制到剪贴板")
+    return 1
+}
+
+// ======================================================================
+// 启动：载入历史成绩 / 教程 / 关卡进度，出第一句
+// ======================================================================
+UI_List("c_list", lessonLinesFor("全部"), "共 26 门课程 · 点选切换", "on_course")
+UI_List("t_list", tutorialLines(), "12 课时 · 当前第 1 课", "on_tutorial")
+renderStats(loadRecords())
+renderTutorial()
+renderProgress()
+restart()

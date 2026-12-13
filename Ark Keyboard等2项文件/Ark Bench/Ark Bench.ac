@@ -1,0 +1,178 @@
+// ======================================================================
+// Ark Bench · ASCII 字符画转换器 + ASCII MARK 跑分
+// 0.1.008 全栈 AC：界面与流程全部在这一个 .ac 文件里。
+// 图像 / 视频 / 跑分 / 系统信息由 0.1.008 Go 后端提供（Ark_* 内置）。
+// 宿主：0.1.008/bin/arkbench.exe（Go + WebView2，Apple Shell + 磨砂玻璃）
+// ======================================================================
+
+// ----------------------------------------------------------------------
+// 窗口与基础文本
+// ----------------------------------------------------------------------
+UI_Window("Ark Bench · ASCII 字符画转换器", 1240, 800)
+UI_Text("brand", "Ark Bench")
+UI_Text("sub", "ASCII 字符画转换器 · 图片 / 视频 → 字符画 · 全栈 AC")
+UI_Tabs("tabs", ["渲染", "结果", "跑分", "关于"], "0", "on_tab")
+
+// ----------------------------------------------------------------------
+// 渲染页
+// ----------------------------------------------------------------------
+UI_Input("r02_in", "输入文件（图片 / 视频 / GIF）", "")
+UI_Button("r03_pick", "选择文件", "on_pick", "r")
+UI_Input("r04_out", "输出路径（图片 .txt / 视频帧目录）", "")
+UI_Button("r05_outpick", "选择输出", "on_save", "r")
+
+UI_Select("r20_mode", "输出形式", ["文本帧序列", "视频文件"], "文本帧序列")
+UI_Input("r10_cols", "字符列数", "100")
+UI_Input("r11_charset", "灰度字符表", " .:-=+*#%@")
+UI_Input("r12_step", "抽帧间隔（每 N 帧取 1）", "1")
+UI_Input("r13_fps", "输出帧率（留空 = 原帧率）", "")
+UI_Input("r14_target", "目标视频宽度", "640")
+UI_Input("r15_charpx", "字符像素高度", "6")
+UI_Input("r16_workers", "工作线程数", "4")
+UI_Input("r17_prev", "预览字符大小", "4")
+UI_Input("r18_maxprev", "预览帧数上限", "200")
+UI_Input("r19_font", "输出视频字体（.ttf，可选）", "")
+
+UI_Switch("r22_save", "保存到文件", "1", "")
+UI_Switch("r23_inv", "反色", "0", "")
+UI_Switch("r24_color", "彩色输出", "1", "")
+UI_Switch("r25_diff", "差异帧编码", "1", "")
+UI_Switch("r26_auto", "自动字符像素", "1", "")
+
+UI_Slider("r30_sat", "饱和度", 0, 300, 130, "")
+UI_Slider("r31_con", "对比度", 50, 200, 110, "")
+UI_Slider("r32_hue", "色相偏移", -180, 180, 0, "")
+
+UI_Progress("r40_prog", 0)
+UI_Button("r50_go", "开始转换（视频 / GIF）", "on_convert", "r")
+UI_Button("r51_img", "转换图片", "on_image", "r")
+
+// ----------------------------------------------------------------------
+// 结果页
+// ----------------------------------------------------------------------
+UI_Set("o10_preview", "转换结果会显示在这里。")
+UI_Set("o11_report", "")
+UI_Button("o20_clear", "清空结果", "on_clear", "o")
+
+// ----------------------------------------------------------------------
+// 跑分页
+// ----------------------------------------------------------------------
+UI_Set("b10_sys", "点「开始跑分」读取系统信息。")
+UI_Set("b11_mark", "— · 等待跑分")
+UI_Set("b12_scenes", "")
+UI_Progress("b20_prog", 0)
+UI_Button("b30_go", "开始跑分", "on_bench", "b")
+
+// ----------------------------------------------------------------------
+// 关于页
+// ----------------------------------------------------------------------
+UI_Set("a10_about", "Ark Bench · ASCII 字符画转换器\n\n· 图片转字符画：PNG / JPEG / GIF / BMP\n· 视频转字符画：GIF 逐帧；MP4 / AVI / MOV / MKV / WEBM 走 ffmpeg\n· ASCII MARK 跑分：五个场景合成总分与等级\n· 设计语言：Win8 / Win10 / Win11 / 毛玻璃（FastSkin · Apple Shell）\n· 界面与流程：100% .ac；图像 / 视频 / 跑分由 0.1.008 Go 后端提供\n\n快捷键（原桌面版）：空格 播放 / 暂停 · ← 上一帧 · → 下一帧")
+
+UI_Show()
+UI_Run()
+
+// ======================================================================
+// 事件处理
+// ======================================================================
+
+Funct on_tab(view) {
+    UI_Tabs("tabs", ["渲染", "结果", "跑分", "关于"], view, "on_tab")
+    UI_Status("页面 · " + view)
+    return 1
+}
+
+Funct on_pick(id) {
+    P: Ark_Pick("open")
+    if P != "" {
+        UI_Set("r02_in", P)
+        UI_Status("已选择 · " + P)
+    }
+    return 1
+}
+
+Funct on_save(id) {
+    P: Ark_Pick("save")
+    if P != "" {
+        UI_Set("r04_out", P)
+        UI_Status("输出 · " + P)
+    }
+    return 1
+}
+
+Funct on_clear(id) {
+    UI_Set("o10_preview", "转换结果会显示在这里。")
+    UI_Set("o11_report", "")
+    UI_Status("结果已清空")
+    return 1
+}
+
+Funct on_image(id) {
+    UI_Status("图片转换中…")
+    UI_Progress("r40_prog", 10)
+    R: Ark_Img(UI_Get("r02_in"), UI_Get("r04_out"),
+        Math Number(UI_Get("r10_cols")), UI_Get("r11_charset"),
+        UI_Get("r23_inv"), UI_Get("r24_color"),
+        Math Number(UI_Get("r30_sat")) / 100, Math Number(UI_Get("r31_con")) / 100,
+        Math Number(UI_Get("r32_hue")), UI_Get("r22_save"))
+    if R["ok"] {
+        UI_Set("o10_preview", R["preview"])
+        UI_Set("o11_report", R["report"])
+        UI_Progress("r40_prog", 100)
+        UI_Status(R["status"])
+        UI_Toast("图片转换完成 · 结果见「结果」")
+        UI_Tabs("tabs", ["渲染", "结果", "跑分", "关于"], "1", "on_tab")
+    } else {
+        UI_Set("o11_report", R["err"])
+        UI_Status(R["err"])
+        UI_Toast(R["err"])
+    }
+    return 1
+}
+
+Funct on_convert(id) {
+    UI_Status("视频转换中…")
+    UI_Progress("r40_prog", 10)
+    R: Ark_Vid(UI_Get("r02_in"), UI_Get("r04_out"),
+        Math Number(UI_Get("r10_cols")), UI_Get("r11_charset"),
+        UI_Get("r23_inv"), UI_Get("r20_mode"),
+        Math Number(UI_Get("r12_step")), UI_Get("r13_fps"),
+        UI_Get("r26_auto"), Math Number(UI_Get("r15_charpx")),
+        Math Number(UI_Get("r14_target")), UI_Get("r25_diff"),
+        UI_Get("r24_color"),
+        Math Number(UI_Get("r30_sat")) / 100, Math Number(UI_Get("r31_con")) / 100,
+        Math Number(UI_Get("r32_hue")), Math Number(UI_Get("r16_workers")),
+        Math Number(UI_Get("r18_maxprev")), UI_Get("r19_font"), UI_Get("r22_save"))
+    if R["ok"] {
+        UI_Set("o10_preview", R["preview"])
+        UI_Set("o11_report", R["report"])
+        UI_Progress("r40_prog", 100)
+        UI_Status(R["status"])
+        UI_Toast(R["status"])
+        UI_Tabs("tabs", ["渲染", "结果", "跑分", "关于"], "1", "on_tab")
+    } else {
+        UI_Set("o11_report", R["err"])
+        UI_Status(R["err"])
+        UI_Toast(R["err"])
+    }
+    return 1
+}
+
+Funct on_bench(id) {
+    UI_Status("正在跑分…")
+    UI_Progress("b20_prog", 5)
+S: Ark_Sys()
+    UI_Set("b10_sys", S["text"])
+    B: Ark_Bench()
+if B["ok"] {
+        UI_Set("b11_mark", B["markText"])
+        UI_Set("b12_scenes", B["scenesText"])
+        UI_Progress("b20_prog", 100)
+        UI_Status(B["markText"])
+        UI_Toast("跑分完成")
+    } else {
+        UI_Set("b11_mark", B["err"])
+        UI_Status(B["err"])
+        UI_Toast(B["err"])
+    }
+    return 1
+}

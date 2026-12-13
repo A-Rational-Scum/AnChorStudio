@@ -1,0 +1,260 @@
+// ======================================================================
+// 字典大全 / 拼音查字 · Aft Code（全栈 AC）
+// ----------------------------------------------------------------------
+// 业务逻辑全部在这一个 .ac 文件里：
+//   · 读 dict-data.json（JSON_Parse 解析）
+//   · 拼音查字：读音 -> 候选字 -> 笛卡尔积组合
+//   · 字典大全：A-Z 首字母索引 -> 字列表 -> 读音/同音字详情
+//   · 导航栏、分段控件、滑杆、进度、徽标、面包屑全部由本脚本声明
+//
+// Go / JS 宿主只提供通用原语：File Read、JSON_Parse、Str Chars、
+// List_Index、Math Number、UI_*。语法与语义相比 0.1.008 没有变化，
+// 只是把缩写写成了完整单词，并多用了几个新增的界面原语。
+// ======================================================================
+
+Raw: File Read("dict-data.json")
+Data: JSON_Parse(Raw)
+ToneMap: Data["tone"]
+PlainMap: Data["plain"]
+CharacterReadings: Data["chars"]
+InitialSets: Data["initials"]
+BareMap: Data["bare"]
+Letters: Str Split("abcdefghijklmnopqrstuvwxyz", "")
+
+ActiveView: "0"
+MatchMode: "全部声调"
+SampleInput: "中国"
+CombinationLimit: 1200
+ActiveLetter: "a"
+
+UI_Window("字典大全 · Aft Code", 1080, 780)
+UI_Text("brand", "字典大全")
+UI_Text("sub", "拼音查字 · 同音字 · 首字母索引 · 全栈 AC")
+
+// 导航栏：桌面在顶部，手机形态自动落到底部变成标签栏。
+UI_Nav("navigation", ["拼音查字", "字典大全"], "0", "on_navigation",
+    ["spell-check", "book-open"])
+
+UI_Input("chars", "示例字", SampleInput)
+UI_Segmented("mode", ["全部声调", "同声调"], "全部声调", "on_mode")
+UI_Slider("limit", "组合上限", 200, 5000, 1200, "on_limit")
+UI_Button("query", "列出全部字", "on_query", "0")
+UI_Button("copy", "复制结果", "on_copy", "all")
+
+UI_Breadcrumb("breadcrumb", ["字典大全", "拼音查字"])
+UI_Chips("letters", Letters, ActiveLetter, "on_letter")
+UI_List("dictchars", InitialSets["a"], "首字母 a", "on_char")
+UI_Detail("detail", "字的读音", "点一个字，查看读音与同音字")
+
+UI_Set("groups", "候选字分组会显示在这里")
+UI_Output("out", "")
+UI_Status("字典大全 · 全栈 AC · 0.1.008")
+UI_Show()
+UI_Run()
+
+// ----------------------------------------------------------------------
+// 读音查询
+// ----------------------------------------------------------------------
+
+Funct readings(character) {
+    Readings: CharacterReadings[character]
+    if Readings == null {
+        return []
+    }
+    return Readings
+}
+
+// 某个字在指定匹配方式下的候选同音字（去重）。
+Funct candidates(character, mode) {
+    Readings: readings(character)
+    Result: []
+    for Reading in Readings {
+        BareReading: BareMap[Reading]
+        if BareReading == null {
+            BareReading: Reading
+        }
+        Group: PlainMap[BareReading]
+        if mode == "tone" {
+            Group: ToneMap[Reading]
+            if Group == null {
+                Group: PlainMap[BareReading]
+            }
+        }
+        if Group != null {
+            for Candidate in Str Chars(Group) {
+                if List_Index(Result, Candidate) < 0 {
+                    Result: Push(Result, Candidate)
+                }
+            }
+        }
+    }
+    return Result
+}
+
+// 一行说明：「中」zhong：中忠钟…
+Funct groupLine(character, mode) {
+    Readings: readings(character)
+    if Count(Readings) == 0 {
+        return "「" + character + "」未收录"
+    }
+    Line: "「" + character + "」" + Readings[0]
+    if Count(Readings) > 1 {
+        Line: Line + "（" + Count(Readings) + " 读）"
+    }
+    Group: candidates(character, mode)
+    Line: Line + "："
+    Shown: 0
+    for Candidate in Group {
+        if Shown < 90 {
+            Line: Line + Candidate
+        }
+        Shown: Shown + 1
+    }
+    if Shown > 90 {
+        Line: Line + "…（共 " + Shown + " 个）"
+    }
+    return Line
+}
+
+// 笛卡尔积：每个字一个候选集合，逐个拼接，达到上限就停。
+Funct product(groups, index, prefix, result, limit) {
+    if Count(result) >= limit {
+        return result
+    }
+    if index >= Count(groups) {
+        result: Push(result, prefix)
+        return result
+    }
+    Group: groups[index]
+    for Candidate in Group {
+        result: product(groups, index + 1, prefix + Candidate, result, limit)
+        if Count(result) >= limit {
+            return result
+        }
+    }
+    return result
+}
+
+// ----------------------------------------------------------------------
+// 事件处理
+// ----------------------------------------------------------------------
+
+Funct on_mode(value) {
+    MatchMode: value
+    UI_Status("匹配方式 · " + value)
+    return 1
+}
+
+Funct on_limit(value) {
+    Limit: Math Number(value)
+    if Limit < 200 {
+        Limit: 200
+    }
+    CombinationLimit: Limit
+    UI_Status("组合上限 · " + Limit)
+    return 1
+}
+
+Funct on_navigation(view) {
+    ActiveView: view
+    UI_Nav("navigation", ["拼音查字", "字典大全"], view, "on_navigation",
+        ["spell-check", "book-open"])
+    if view == "1" {
+        UI_Breadcrumb("breadcrumb", ["字典大全", "首字母 " + ActiveLetter])
+        on_letter(ActiveLetter)
+        UI_Status("字典大全 · 按首字母浏览")
+    } else {
+        UI_Breadcrumb("breadcrumb", ["字典大全", "拼音查字"])
+        UI_Status("拼音查字 · 输入示例字后列出组合")
+    }
+    return 1
+}
+
+Funct on_letter(letter) {
+    ActiveLetter: letter
+    Set: InitialSets[letter]
+    if Set == null {
+        Set: []
+    }
+    UI_Breadcrumb("breadcrumb", ["字典大全", "首字母 " + letter])
+    UI_Chips("letters", Letters, letter, "on_letter")
+    UI_List("dictchars", Set, "首字母 " + letter + " · 共 " + Count(Set) + " 字", "on_char")
+    UI_Status("字典大全 · 首字母 " + letter + " · " + Count(Set) + " 字")
+    return 1
+}
+
+Funct on_char(character) {
+    Readings: readings(character)
+    if Count(Readings) == 0 {
+        UI_Detail("detail", "「" + character + "」", "未收录读音")
+        return 0
+    }
+    ReadingsText: ""
+    for Reading in Readings {
+        ReadingsText: ReadingsText + Reading + "  "
+    }
+    Same: PlainMap[Readings[0]]
+    if Same == null {
+        Same: ""
+    }
+    UI_Detail("detail", "「" + character + "」", "读音：" + ReadingsText + "\n同音字：" + Same)
+    UI_Status("「" + character + "」· " + Readings[0])
+    return 1
+}
+
+Funct on_query(id) {
+    Sample: UI_Get("chars")
+    Mode: UI_Get("mode")
+    if Mode == "同声调" {
+        Mode: "tone"
+    } else {
+        Mode: "all"
+    }
+    Limit: Math Number(UI_Get("limit"))
+    if Limit < 200 {
+        Limit: CombinationLimit
+    }
+
+    Characters: Str Chars(Sample)
+    Groups: []
+    Lines: ""
+    Total: 1
+    for Character in Characters {
+        Group: candidates(Character, Mode)
+        Groups: Push(Groups, Group)
+        Lines: Lines + groupLine(Character, Mode) + "\n"
+        Total: Total * Count(Group)
+    }
+
+    Combinations: []
+    if Count(Groups) > 1 && Total > 0 {
+        Combinations: product(Groups, 0, "", [], Limit)
+    }
+
+    Output: ""
+    for Combination in Combinations {
+        Output: Output + Combination + "\n"
+    }
+
+    UI_Set("groups", Lines)
+    UI_Output("out", Output)
+    UI_Badge("count", Count(Combinations) + " / " + Total, "info")
+    UI_Progress("progress", Math Floor(Count(Combinations) * 100 / Limit))
+    UI_Status("组合 " + Count(Combinations) + " / 理论 " + Total + " · " + Count(Characters) + " 个字")
+    UI_Toast("已生成 " + Count(Combinations) + " 条")
+    return 1
+}
+
+Funct on_copy(id) {
+    Text: UI_Get("out")
+    if ActiveView == "1" {
+        Text: UI_Get("detail")
+    }
+    if Text == "" {
+        UI_Toast("先查询或选择一个字")
+        return 0
+    }
+    Clipboard_Set(Text)
+    UI_Toast("已复制到剪贴板")
+    return 1
+}
